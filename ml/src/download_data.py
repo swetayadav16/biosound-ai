@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import argparse
 import os
+import shutil
 import time
+import zipfile
 from pathlib import Path
 from typing import Any
 
@@ -12,8 +14,10 @@ import pandas as pd
 import requests
 
 from ml.src.config import REPO_ROOT, SpeciesCatalog, load_species_catalog
+from ml.src.env_loader import load_env_file
 
 XC_API_V3_URL = "https://xeno-canto.org/api/3/recordings"
+ESC50_ZIP_URL = "https://github.com/karolpiczak/ESC-50/archive/refs/heads/master.zip"
 DEFAULT_ESC50_BACKGROUND_CATEGORIES = frozenset(
     {
         "rain",
@@ -33,6 +37,39 @@ DEFAULT_ESC50_BACKGROUND_CATEGORIES = frozenset(
         "hand_saw",
     }
 )
+
+
+def _safe_extract_zip(zip_path: Path, extract_to: Path) -> None:
+    """Extract a ZIP archive while preventing path-traversal entries."""
+    dest_root = extract_to.resolve()
+    with zipfile.ZipFile(zip_path, "r") as zf:
+        for member in zf.infolist():
+            target = (dest_root / member.filename).resolve()
+            if not str(target).startswith(str(dest_root)):
+                raise ValueError(f"Unsafe zip entry path detected: {member.filename}")
+        zf.extractall(dest_root)
+
+
+def download_esc50(dest_dir: Path, *, url: str = ESC50_ZIP_URL, force: bool = False) -> Path:
+    """Download and extract ESC-50 into `dest_dir`, returning the extracted root directory."""
+    existing_csv = list(dest_dir.glob("**/meta/esc50.csv"))
+    if existing_csv and not force:
+        return existing_csv[0].parent.parent
+
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    zip_path = dest_dir / "esc50.zip"
+    with requests.get(url, stream=True, timeout=120) as resp:
+        resp.raise_for_status()
+        with zip_path.open("wb") as fh:
+            shutil.copyfileobj(resp.raw, fh)
+
+    _safe_extract_zip(zip_path, dest_dir)
+    zip_path.unlink(missing_ok=True)
+
+    found = list(dest_dir.glob("**/meta/esc50.csv"))
+    if not found:
+        raise FileNotFoundError(f"Downloaded ESC-50 archive did not contain meta/esc50.csv under {dest_dir}")
+    return found[0].parent.parent
 
 
 def prepare_birdclef_subset(
@@ -123,11 +160,12 @@ def download_xenocanto_species(
     request_delay_sec: float = 0.5,
 ) -> pd.DataFrame:
     """Fetch India/regional bird recordings via Xeno-canto API v3 using env credentials."""
+    load_env_file()
     key = api_key or os.environ.get("XENO_CANTO_API_KEY", "").strip()
     email = contact_email or os.environ.get("XENO_CANTO_CONTACT_EMAIL", "").strip()
     if not key:
         raise RuntimeError(
-            "XENO_CANTO_API_KEY is required in the environment (never hardcode keys in source)."
+            "XENO_CANTO_API_KEY is required in `.env` or environment variables (never hardcode keys)."
         )
 
     user_agent = f"BioSoundAI/1.0 ({email or 'contact-unset'})"
@@ -193,16 +231,43 @@ def download_xenocanto_species(
     return pd.DataFrame(rows)
 
 
+def clean_raw_metadata(df: pd.DataFrame) -> pd.DataFrame:
+    """Remove duplicate recordings, missing files, and zero-byte audio entries."""
+    if df.empty:
+        return df
+
+    cleaned = df.copy()
+    cleaned["recording_id"] = cleaned["recording_id"].astype(str).str.strip()
+    cleaned["primary_label"] = cleaned["primary_label"].astype(str).str.strip()
+    cleaned["audio_path"] = cleaned["audio_path"].astype(str).str.strip()
+    cleaned = cleaned.drop_duplicates(subset=["recording_id"], keep="first")
+
+    def _valid_audio(path_str: str) -> bool:
+        p = Path(path_str)
+        return p.is_file() and p.stat().st_size > 0
+
+    valid_mask = cleaned["audio_path"].map(_valid_audio)
+    return cleaned[valid_mask].reset_index(drop=True)
+
+
 def main() -> None:
+    load_env_file()
     parser = argparse.ArgumentParser(description="Build unified raw metadata CSV from dataset sources.")
     parser.add_argument("--birdclef-dir", type=Path, default=None, help="Path to BirdCLEF 2024 root.")
     parser.add_argument("--esc50-dir", type=Path, default=None, help="Path to ESC-50 root.")
+    parser.add_argument("--download-esc50", action="store_true", help="Download ESC-50 automatically.")
     parser.add_argument("--fetch-xenocanto", action="store_true", help="Download Xeno-canto v3 supplement.")
     parser.add_argument(
         "--xc-dir",
         type=Path,
         default=REPO_ROOT / "ml" / "data" / "raw" / "xenocanto",
         help="Destination folder for Xeno-canto audio.",
+    )
+    parser.add_argument(
+        "--esc50-dest",
+        type=Path,
+        default=REPO_ROOT / "ml" / "data" / "raw" / "esc50",
+        help="Destination folder when downloading ESC-50.",
     )
     parser.add_argument(
         "--out-csv",
@@ -218,20 +283,27 @@ def main() -> None:
     frames: list[pd.DataFrame] = []
     if args.birdclef_dir is not None:
         frames.append(prepare_birdclef_subset(args.birdclef_dir, max_per_species=args.max_birdclef_per_species))
-    if args.esc50_dir is not None:
-        frames.append(prepare_esc50_background(args.esc50_dir, max_clips=args.max_esc50))
+
+    esc50_root = args.esc50_dir
+    if args.download_esc50 and esc50_root is None:
+        esc50_root = download_esc50(args.esc50_dest)
+    if esc50_root is not None:
+        frames.append(prepare_esc50_background(esc50_root, max_clips=args.max_esc50))
+
     if args.fetch_xenocanto:
         frames.append(
             download_xenocanto_species(args.xc_dir, max_per_species=args.max_xc_per_species)
         )
 
     if not frames:
-        raise SystemExit("Provide at least one source (--birdclef-dir, --esc50-dir, or --fetch-xenocanto).")
+        raise SystemExit(
+            "Provide at least one source (--birdclef-dir, --esc50-dir, --download-esc50, or --fetch-xenocanto)."
+        )
 
-    combined = pd.concat(frames, ignore_index=True)
+    combined = clean_raw_metadata(pd.concat(frames, ignore_index=True))
     args.out_csv.parent.mkdir(parents=True, exist_ok=True)
     combined.to_csv(args.out_csv, index=False)
-    print(f"Wrote {len(combined)} recordings to {args.out_csv}")
+    print(f"Wrote {len(combined)} valid recordings to {args.out_csv}")
 
 
 if __name__ == "__main__":

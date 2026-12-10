@@ -10,6 +10,7 @@ from typing import Iterable
 
 import numpy as np
 import pandas as pd
+from scipy.io import wavfile
 
 from ml.src.audio_io import load_audio
 from ml.src.config import (
@@ -310,6 +311,24 @@ def _parse_secondary_labels(
     return resolved
 
 
+def _write_chunk_wav(
+    waveform: np.ndarray,
+    sr: int,
+    start_sec: float,
+    window_samples: int,
+    dest_path: Path,
+) -> Path:
+    """Slice, pad/trim to exact `window_samples`, and save as 16-bit PCM WAV."""
+    start_idx = max(0, int(round(start_sec * sr)))
+    chunk = waveform[start_idx : start_idx + window_samples]
+    if chunk.size < window_samples:
+        chunk = np.pad(chunk, (0, window_samples - chunk.size))
+    pcm = np.clip(chunk * 32767.0, -32768, 32767).astype(np.int16)
+    dest_path.parent.mkdir(parents=True, exist_ok=True)
+    wavfile.write(str(dest_path), sr, pcm)
+    return dest_path
+
+
 def build_manifest_and_splits(
     metadata_csv: Path,
     output_dir: Path,
@@ -317,6 +336,7 @@ def build_manifest_and_splits(
     catalog: SpeciesCatalog | None = None,
     *,
     max_recordings_per_class: int | None = None,
+    export_chunks_dir: Path | None = None,
 ) -> dict[str, object]:
     """Process a raw metadata CSV into active 5s windows and grouped train/val/test CSVs."""
     dsp = cfg or load_dsp_config()
@@ -371,9 +391,22 @@ def build_manifest_and_splits(
         secondary = _parse_secondary_labels(sec_raw, code, species_catalog)
 
         for idx, win in enumerate(windows):
+            chunk_id = f"{rec_id}_w{idx}"
+            chunk_path_str = ""
+            if export_chunks_dir is not None:
+                chunk_dest = export_chunks_dir / code / f"{chunk_id}.wav"
+                _write_chunk_wav(
+                    waveform,
+                    sr=sr,
+                    start_sec=win.start_sec,
+                    window_samples=dsp.window_samples,
+                    dest_path=chunk_dest,
+                )
+                chunk_path_str = str(chunk_dest.resolve())
+
             rows.append(
                 {
-                    "chunk_id": f"{rec_id}_w{idx}",
+                    "chunk_id": chunk_id,
                     "recording_id": rec_id,
                     "recordist": "" if pd.isna(recordist) else str(recordist).strip(),
                     "source": "" if pd.isna(source) else str(source).strip(),
@@ -381,6 +414,7 @@ def build_manifest_and_splits(
                     "label_index": species_catalog.label_to_index(code),
                     "secondary_labels": json.dumps(secondary),
                     "audio_path": str(audio_path),
+                    "chunk_path": chunk_path_str,
                     "start_sec": win.start_sec,
                     "end_sec": win.end_sec,
                     "rms_energy": win.rms_energy,
@@ -440,12 +474,19 @@ def main(argv: Iterable[str] | None = None) -> None:
     parser.add_argument("--metadata", type=Path, required=True, help="Path to unified raw metadata CSV.")
     parser.add_argument("--output-dir", type=Path, required=True, help="Directory for manifest and splits.")
     parser.add_argument("--max-per-class", type=int, default=None, help="Optional cap on recordings per class.")
+    parser.add_argument(
+        "--export-chunks-dir",
+        type=Path,
+        default=None,
+        help="Optional directory to materialize fixed 5-second 32 kHz mono WAV chunks.",
+    )
     args = parser.parse_args(list(argv) if argv is not None else None)
 
     summary = build_manifest_and_splits(
         metadata_csv=args.metadata,
         output_dir=args.output_dir,
         max_recordings_per_class=args.max_per_class,
+        export_chunks_dir=args.export_chunks_dir,
     )
     print(json.dumps(summary, indent=2))
 

@@ -16,7 +16,7 @@
 | :--- | :--- | :--- | :--- |
 | Day 0 | Repo init, `.gitignore`, `.env.example`, GitHub auth | Done | `swetayadav16/biosound-ai` |
 | Day 1 | Workspace rules, `shared/` configs, `ml/src/preprocessing.py`, splits & unit tests | Done | 8/8 unit tests passed (`test_preprocessing.py`) |
-| Day 2 | Download 15-species + ESC-50 dataset & generate `train/val/test.csv` | Pending | Requires Xeno-canto API key in local `.env` / Kaggle BirdCLEF 2024 |
+| Day 2 | Download 15-species + ESC-50 dataset & generate `train/val/test.csv` | Pipeline Ready | Orchestrator, QA, chunk export & Kaggle notebook tested (13/13); awaiting live data run |
 | Days 3–5 | 4-block CNN baseline + `efficientnet_b0` training & ONNX export (Colab/Kaggle) | Pending | Save metrics to `ml/experiments/*.json` |
 | Day 6 | Standalone ONNX inference engine + spectrogram PNG renderer | Pending | Verify via CLI before backend |
 | Days 7–8 | FastAPI + PostgreSQL schema + background inference endpoints | Pending | Lock OpenAPI schema before frontend |
@@ -44,3 +44,18 @@
 **Next Steps (Day 2)**
 - Populate local `.env` with `XENO_CANTO_API_KEY` and `XENO_CANTO_CONTACT_EMAIL` (never committed).
 - Download/prepare the 15-species Indian bird subset + ESC-50 `background_noise` clips via `ml/src/download_data.py` and generate `splits/{train,val,test}.csv` via `ml/src/preprocessing.py`.
+
+### 2026-12-10 — Day 2: Dataset Acquisition, Cleaning, Chunk Export & QA Pipeline
+**Goals Completed**
+- Added zero-dependency `.env` loader (`ml/src/env_loader.py`) so local CLI runs read `XENO_CANTO_API_KEY` and `XENO_CANTO_CONTACT_EMAIL` without ever printing or committing secrets.
+- Upgraded `ml/src/download_data.py` with automatic ESC-50 archive download (`download_esc50`, Zip-Slip path-traversal guarded) and `clean_raw_metadata` (deduplication + missing/empty file filtering).
+- Extended `ml/src/preprocessing.py` with `--export-chunks-dir` to materialize fixed 5-second 32 kHz mono 16-bit PCM WAV chunks (`160,000` samples) for fast GPU DataLoader throughput.
+- Added `ml/src/validate_dataset.py` to verify zero recording/recordist leakage, no duplicate `chunk_id`s, class coverage, and file existence (`splits/qa_report.json`).
+- Created end-to-end Day 2 CLI orchestrator (`ml/src/prepare_day2.py`) and Kaggle/Colab dataset-prep notebook (`ml/notebooks/01_day2_dataset_prep.ipynb`).
+- Added Day 2 unit & integration tests (`tests/test_day2_pipeline.py`).
+
+**Verification**
+- Ran `python -m unittest discover -s tests -v`: **13 tests ran in 0.650s — OK** (covering `.env` loading, zip-slip protection, metadata cleaning, BirdCLEF + ESC-50 + chunk export integration, and leakage detection).
+
+**Pending to Execute Live Data Run**
+- Run `ml/notebooks/01_day2_dataset_prep.ipynb` on Kaggle (with `birdclef-2024` mounted + Kaggle Secrets for Xeno-canto) or run `python -m ml.src.prepare_day2 --download-esc50 --fetch-xenocanto` locally with `.env` populated.
