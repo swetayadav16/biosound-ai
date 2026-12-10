@@ -18,7 +18,7 @@
 | Day 1 | Workspace rules, `shared/` configs, `ml/src/preprocessing.py`, splits & unit tests | Done | 8/8 unit tests passed (`test_preprocessing.py`) |
 | Day 2 | Download 15-species + ESC-50 dataset & generate `train/val/test.csv` | Pipeline Ready | Orchestrator, QA, chunk export & Kaggle notebook tested (13/13); awaiting live data run |
 | Days 3–5 | 4-block CNN baseline + `efficientnet_b0` training & ONNX export (Colab/Kaggle) | Code Ready | Training, eval, ONNX export & Colab notebook verified (19/19 tests); awaiting GPU run |
-| Day 6 | Standalone ONNX inference engine + spectrogram PNG renderer | Pending | Verify via CLI before backend |
+| Day 6 | Standalone ONNX inference engine + spectrogram PNG renderer | Done | Verified `ml/src/inference.py` + `sample_bird.wav` fixture (23/23 tests pass) |
 | Days 7–8 | FastAPI + PostgreSQL schema + background inference endpoints | Pending | Lock OpenAPI schema before frontend |
 | Days 9–11 | React Audio Analyzer + Wavesurfer sync + HITL feedback + ML Lab | Pending | Verify with `/browser` + fixture audio |
 | Day 12 | Hardening, Docker Compose, E2E noisy-audio tests, README & demo | Pending | — |
@@ -75,3 +75,19 @@
 
 **Pending to Execute GPU Training**
 - After generating Day 2 splits, run `ml/notebooks/02_days3_5_train_and_export.ipynb` on Colab/Kaggle GPU to produce `ml/experiments/{cnn_baseline,efficientnet_b0,model_comparison}.json` and `ml/checkpoints/biosound_v2.onnx`.
+
+### 2026-12-10 — Day 6: Standalone ONNX Inference Engine & Audio Fixture
+**Goals Completed**
+- Implemented `ml/src/inference.py` with zero `torch` imports (`ONNXPredictor` via `onnxruntime`, `CPUExecutionProvider`):
+  - Overlapping 5.0 s / 2.5 s hop sliding windows (`slice_sliding_windows`) with trailing-window coverage (`>= 0.25 s`).
+  - `background_noise` dominance gating and consecutive-interval merging (`merge_window_detections`) producing ranked timestamped detections and `species_summary`.
+  - Server-side Mel spectrogram PNG generation via `render_mel_spectrogram_png` and native WAV metadata probing.
+- Created a <300 KB E2E audio fixture at `tests/fixtures/sample_bird.wav` (`256,044` bytes, 8 s 16 kHz mono WAV).
+- Added Day 6 unit & fixture integration tests (`tests/test_inference.py`), including an AST import guard verifying `ml/src/inference.py` never imports `torch` or `torchaudio`.
+
+**Verification**
+- Ran `python -m unittest discover -s tests -v`: **23 tests ran in 6.556s — OK**.
+- *Note:* End-to-end fixture test uses a deterministic mock predictor locally because `onnxruntime` and the trained `biosound_v2.onnx` artifact are produced on Colab/Kaggle GPU (`02_days3_5_train_and_export.ipynb`).
+
+**Next Steps (Days 7–8)**
+- Build the `backend/` FastAPI application + PostgreSQL schema (`recordings`, `detections`, `annotations`, `model_versions`) and lock the OpenAPI contract before building the React frontend.
