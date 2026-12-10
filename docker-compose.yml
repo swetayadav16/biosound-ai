@@ -1,0 +1,55 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-biosound}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-biosound_dev_pw}
+      POSTGRES_DB: ${POSTGRES_DB:-biosound}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-biosound} -d ${POSTGRES_DB:-biosound}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      APP_ENV: ${APP_ENV:-production}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-biosound}:${POSTGRES_PASSWORD:-biosound_dev_pw}@postgres:5432/${POSTGRES_DB:-biosound}
+      BIOSOUND_STORAGE_DIR: /app/backend/storage
+      ONNX_MODEL_PATH: /app/ml/checkpoints/biosound_v2.onnx
+      EXPERIMENTS_DIR: /app/ml/experiments
+      BIOSOUND_ALLOW_DEMO_PREDICTOR: ${BIOSOUND_ALLOW_DEMO_PREDICTOR:-false}
+      CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000
+    volumes:
+      - backend_storage:/app/backend/storage
+      - ./ml/checkpoints:/app/ml/checkpoints:ro
+      - ./ml/experiments:/app/ml/experiments:ro
+    ports:
+      - "8000:8000"
+    command: >
+      sh -c "alembic -c backend/alembic.ini upgrade head &&
+      uvicorn backend.app.main:app --host 0.0.0.0 --port 8000"
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "5173:80"
+
+volumes:
+  pg_data:
+  backend_storage:
