@@ -30,6 +30,8 @@ kaggle.json
 *.h5
 *.sqlite3
 *.db
+**/backend/storage/
+backend/storage/
 node_modules/
 dist/
 build/

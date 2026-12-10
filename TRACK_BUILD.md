@@ -19,7 +19,7 @@
 | Day 2 | Download 15-species + ESC-50 dataset & generate `train/val/test.csv` | Pipeline Ready | Orchestrator, QA, chunk export & Kaggle notebook tested (13/13); awaiting live data run |
 | Days 3–5 | 4-block CNN baseline + `efficientnet_b0` training & ONNX export (Colab/Kaggle) | Code Ready | Training, eval, ONNX export & Colab notebook verified (19/19 tests); awaiting GPU run |
 | Day 6 | Standalone ONNX inference engine + spectrogram PNG renderer | Done | Verified `ml/src/inference.py` + `sample_bird.wav` fixture (23/23 tests pass) |
-| Days 7–8 | FastAPI + PostgreSQL schema + background inference endpoints | Pending | Lock OpenAPI schema before frontend |
+| Days 7–8 | FastAPI + PostgreSQL schema + background inference endpoints | Done | 4-table ORM + Alembic + OpenAPI locked + API tests pass (25/25) |
 | Days 9–11 | React Audio Analyzer + Wavesurfer sync + HITL feedback + ML Lab | Pending | Verify with `/browser` + fixture audio |
 | Day 12 | Hardening, Docker Compose, E2E noisy-audio tests, README & demo | Pending | — |
 
@@ -91,3 +91,24 @@
 
 **Next Steps (Days 7–8)**
 - Build the `backend/` FastAPI application + PostgreSQL schema (`recordings`, `detections`, `annotations`, `model_versions`) and lock the OpenAPI contract before building the React frontend.
+
+### 2026-12-10 — Days 7–8: FastAPI Backend, 4-Table Schema, Alembic & Locked OpenAPI Contract
+**Goals Completed**
+- Built SQLAlchemy 2.0 ORM schema (`backend/app/models.py`) and initial Alembic migration (`backend/alembic/versions/0001_initial_schema.py`) with 4 separated tables: `model_versions`, `recordings`, `detections`, and `annotations`.
+- Implemented Pydantic v2 API contracts (`backend/app/schemas.py`) and exported the locked OpenAPI contract to `shared/openapi.json` (`backend/export_openapi.py`).
+- Built CPU-only background inference service (`backend/app/services/analyzer.py`) and FastAPI v1 routes (`backend/app/api/routes.py`, `backend/app/main.py`):
+  - `GET /api/v1/health`, `GET /api/v1/species`, `GET /api/v1/recordings`
+  - `POST /api/v1/recordings/upload`, `GET /api/v1/recordings/{id}/audio`, `GET /api/v1/recordings/{id}/spectrogram`
+  - `POST /api/v1/analysis/{id}`, `GET /api/v1/analysis/{id}/results`
+  - `POST /api/v1/feedback` (`verified` / `corrected` / `rejected`)
+  - `GET /api/v1/models/metrics`
+- Added lightweight CPU-only `backend/requirements.txt` and `backend/Dockerfile` (`python:3.12-slim` + `libsndfile1` + `ffmpeg`, zero `torch`).
+- Updated `.gitignore` to exclude `backend/storage/`.
+- Added backend AST hygiene and full-lifecycle integration tests (`tests/test_backend_api.py`).
+
+**Verification**
+- Exported `shared/openapi.json` via `python -m backend.export_openapi`.
+- Ran `python -m unittest discover -s tests -v`: **25 tests ran in 7.172s — OK** (verified zero `torch` imports in `backend/`, upload validation, background analysis lifecycle, spectrogram PNG & audio streaming, HITL feedback persistence, and metrics aggregation against SQLite + custom mock predictor).
+
+**Next Steps (Days 9–11)**
+- Build the React + TypeScript + Vite + Tailwind CSS frontend (`frontend/`) against `shared/openapi.json`: Audio Analyzer (Wavesurfer.js + aligned spectrogram overlay + Verify/Correct cards), Dashboard, Species Explorer, Observations, and ML Lab charts.
