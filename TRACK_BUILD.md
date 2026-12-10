@@ -20,7 +20,7 @@
 | Days 3–5 | 4-block CNN baseline + `efficientnet_b0` training & ONNX export (Colab/Kaggle) | Code Ready | Training, eval, ONNX export & Colab notebook verified (19/19 tests); awaiting GPU run |
 | Day 6 | Standalone ONNX inference engine + spectrogram PNG renderer | Done | Verified `ml/src/inference.py` + `sample_bird.wav` fixture (23/23 tests pass) |
 | Days 7–8 | FastAPI + PostgreSQL schema + background inference endpoints | Done | 4-table ORM + Alembic + OpenAPI locked + API tests pass (25/25) |
-| Days 9–11 | React Audio Analyzer + Wavesurfer sync + HITL feedback + ML Lab | Pending | Verify with `/browser` + fixture audio |
+| Days 9–11 | React Audio Analyzer + Wavesurfer sync + HITL feedback + ML Lab | Done | Built (`tsc && vite build`) + live `/browser` E2E verified on `sample_bird.wav` |
 | Day 12 | Hardening, Docker Compose, E2E noisy-audio tests, README & demo | Pending | — |
 
 ---
@@ -112,3 +112,23 @@
 
 **Next Steps (Days 9–11)**
 - Build the React + TypeScript + Vite + Tailwind CSS frontend (`frontend/`) against `shared/openapi.json`: Audio Analyzer (Wavesurfer.js + aligned spectrogram overlay + Verify/Correct cards), Dashboard, Species Explorer, Observations, and ML Lab charts.
+
+### 2026-12-10 — Days 9–11: React + TypeScript + Wavesurfer.js + Recharts Acoustic Workstation
+**Goals Completed**
+- Scaffolded `frontend/` with Vite, React 18, TypeScript, Tailwind CSS, `wavesurfer.js` (with `RegionsPlugin`), `recharts`, and `lucide-react`.
+- Built typed API client (`frontend/src/api/client.ts`) and TypeScript contracts (`frontend/src/types/api.ts`) aligned with `shared/openapi.json`, plus species color palette & timecode utilities (`frontend/src/utils/speciesColors.ts`).
+- Implemented the core workstation layout (`frontend/src/App.tsx`, `Sidebar.tsx`, `HeaderBar.tsx`):
+  - Left navigation rail (`Dashboard`, `Audio Analyzer`, `Species Explorer`, `Observations`, `ML Lab`) and active model status badge.
+  - Top session header with audio metadata (`kHz`, channel mode, duration), completion status pill, `Upload New`, and JSON `Export Report`.
+- Implemented **Audio Analyzer** (`frontend/src/components/AudioAnalyzer.tsx`):
+  - Drag-and-drop & file picker upload, Play/Pause, playback speeds (`0.75x`–`1.5x`), zoom slider, Wavesurfer waveform + clickable regions.
+  - Time-aligned server-rendered Mel spectrogram PNG with color-coded interactive bounding boxes, live synced playhead cursor, and jump-to-call pills.
+  - Right-hand Detected Species cards with confidence bars and one-click `Verify`, `Correct` (species dropdown), and `Reject` buttons (`POST /api/v1/feedback`).
+- Implemented **Dashboard**, **Species Explorer**, **Observations**, and **ML Lab** (`frontend/src/components/{Dashboard,SpeciesExplorer,Observations,MLLab}.tsx`).
+
+**Verification**
+- `npm run build` (`tsc && vite build`): compiled cleanly (`dist/index.html`, CSS, JS bundle built in 14.15s).
+- Live E2E browser verification against FastAPI (`127.0.0.1:8000` with `BIOSOUND_ALLOW_DEMO_PREDICTOR=true`) + Vite (`127.0.0.1:5173`): uploaded `tests/fixtures/sample_bird.wav`, confirmed spectrogram PNG & Wavesurfer waveform + detection overlays rendered, verified `Verify` feedback persisted (`Verified: 1` on ML Lab), and checked Species Explorer & ML Lab tabs with 0 console/network errors.
+
+**Next Steps (Day 12)**
+- Add `docker-compose.yml` (PostgreSQL + FastAPI + React/Nginx), `frontend/Dockerfile` + Nginx reverse proxy config, final `README.md` runbook, and full end-to-end verification.

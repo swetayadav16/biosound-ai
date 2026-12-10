@@ -1,0 +1,19 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Custom sleek scrollbars for detection panels & confusion matrices */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #090d16;
+}
+::-webkit-scrollbar-thumb {
+  background: #233047;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #334666;
+}
