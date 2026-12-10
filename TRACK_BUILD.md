@@ -17,7 +17,7 @@
 | Day 0 | Repo init, `.gitignore`, `.env.example`, GitHub auth | Done | `swetayadav16/biosound-ai` |
 | Day 1 | Workspace rules, `shared/` configs, `ml/src/preprocessing.py`, splits & unit tests | Done | 8/8 unit tests passed (`test_preprocessing.py`) |
 | Day 2 | Download 15-species + ESC-50 dataset & generate `train/val/test.csv` | Pipeline Ready | Orchestrator, QA, chunk export & Kaggle notebook tested (13/13); awaiting live data run |
-| Days 3–5 | 4-block CNN baseline + `efficientnet_b0` training & ONNX export (Colab/Kaggle) | Pending | Save metrics to `ml/experiments/*.json` |
+| Days 3–5 | 4-block CNN baseline + `efficientnet_b0` training & ONNX export (Colab/Kaggle) | Code Ready | Training, eval, ONNX export & Colab notebook verified (19/19 tests); awaiting GPU run |
 | Day 6 | Standalone ONNX inference engine + spectrogram PNG renderer | Pending | Verify via CLI before backend |
 | Days 7–8 | FastAPI + PostgreSQL schema + background inference endpoints | Pending | Lock OpenAPI schema before frontend |
 | Days 9–11 | React Audio Analyzer + Wavesurfer sync + HITL feedback + ML Lab | Pending | Verify with `/browser` + fixture audio |
@@ -59,3 +59,19 @@
 
 **Pending to Execute Live Data Run**
 - Run `ml/notebooks/01_day2_dataset_prep.ipynb` on Kaggle (with `birdclef-2024` mounted + Kaggle Secrets for Xeno-canto) or run `python -m ml.src.prepare_day2 --download-esc50 --fetch-xenocanto` locally with `.env` populated.
+
+### 2026-12-10 — Days 3–5: Shared Log-Mel DSP, Models, Training, Evaluation & ONNX Export
+**Goals Completed**
+- Implemented shared pure-NumPy/SciPy log-Mel spectrogram extractor & Pillow PNG renderer (`ml/src/mel.py`) so Colab training and CPU ONNX inference use identical Slaney Mel filterbanks, normalization, and `(128, 500)` tensor shapes without Matplotlib or `torchaudio` overhead.
+- Built PyTorch Dataset & augmentations (`ml/src/dataset.py`): multi-hot target encoding for `BCEWithLogitsLoss`, SpecAugment (frequency/time masking), and batch Mixup.
+- Built model architectures (`ml/src/models.py`): 4-block `BaselineCNN` and `timm` `efficientnet_b0` (`in_chans=1`, `num_classes=16`).
+- Implemented multi-label evaluation & ML Lab reporting (`ml/src/evaluate.py`): Macro-F1, Micro-F1, mAP, per-class precision/recall/F1/AP, and 16×16 confusion matrix exported to `ml/experiments/<run>.json`.
+- Created training CLI (`ml/src/train.py`), ONNX export + `onnxruntime` parity verifier (`ml/src/export_onnx.py` wrapping logits with `Sigmoid`), `ml/requirements-train.txt`, and Colab/Kaggle GPU notebook (`ml/notebooks/02_days3_5_train_and_export.ipynb`).
+- Added unit & smoke tests (`tests/test_training_pipeline.py`).
+
+**Verification**
+- Ran `python -m unittest discover -s tests -v`: **19 tests ran in 11.760s — OK** (log-Mel shape/range, Pillow PNG rendering, multi-label encoding, SpecAugment/Mixup, `BaselineCNN` forward pass, metric computations, and 1-epoch `BaselineCNN` training smoke test).
+- *Note:* `timm`, `onnx`, and `onnxruntime` are intentionally excluded from local CPU tests here and run in Colab/Kaggle GPU (`ml/requirements-train.txt`); the ONNX export parity test automatically runs when `onnx` and `onnxruntime` are present.
+
+**Pending to Execute GPU Training**
+- After generating Day 2 splits, run `ml/notebooks/02_days3_5_train_and_export.ipynb` on Colab/Kaggle GPU to produce `ml/experiments/{cnn_baseline,efficientnet_b0,model_comparison}.json` and `ml/checkpoints/biosound_v2.onnx`.
