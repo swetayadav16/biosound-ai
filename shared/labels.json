@@ -1,0 +1,151 @@
+{
+  "version": "1.0.0",
+  "num_classes": 16,
+  "background_label": "background_noise",
+  "classes": [
+    {
+      "index": 0,
+      "ebird_code": "compea",
+      "common_name": "Indian Peafowl",
+      "scientific_name": "Pavo cristatus",
+      "is_bird": true,
+      "sources": ["birdclef2024", "xenocanto"],
+      "xc_query": "Pavo cristatus"
+    },
+    {
+      "index": 1,
+      "ebird_code": "asikoe2",
+      "common_name": "Asian Koel",
+      "scientific_name": "Eudynamys scolopaceus",
+      "is_bird": true,
+      "sources": ["birdclef2024", "xenocanto"],
+      "xc_query": "Eudynamys scolopaceus"
+    },
+    {
+      "index": 2,
+      "ebird_code": "commyn",
+      "common_name": "Common Myna",
+      "scientific_name": "Acridotheres tristis",
+      "is_bird": true,
+      "sources": ["birdclef2024", "xenocanto"],
+      "xc_query": "Acridotheres tristis"
+    },
+    {
+      "index": 3,
+      "ebird_code": "houcro1",
+      "common_name": "House Crow",
+      "scientific_name": "Corvus splendens",
+      "is_bird": true,
+      "sources": ["birdclef2024", "xenocanto"],
+      "xc_query": "Corvus splendens"
+    },
+    {
+      "index": 4,
+      "ebird_code": "rorpar",
+      "common_name": "Rose-ringed Parakeet",
+      "scientific_name": "Psittacula krameri",
+      "is_bird": true,
+      "sources": ["birdclef2024", "xenocanto"],
+      "xc_query": "Psittacula krameri"
+    },
+    {
+      "index": 5,
+      "ebird_code": "revbul",
+      "common_name": "Red-vented Bulbul",
+      "scientific_name": "Pycnonotus cafer",
+      "is_bird": true,
+      "sources": ["birdclef2024", "xenocanto"],
+      "xc_query": "Pycnonotus cafer"
+    },
+    {
+      "index": 6,
+      "ebird_code": "rewbul",
+      "common_name": "Red-whiskered Bulbul",
+      "scientific_name": "Pycnonotus jocosus",
+      "is_bird": true,
+      "sources": ["birdclef2024", "xenocanto"],
+      "xc_query": "Pycnonotus jocosus"
+    },
+    {
+      "index": 7,
+      "ebird_code": "copbar1",
+      "common_name": "Coppersmith Barbet",
+      "scientific_name": "Psilopogon haemacephalus",
+      "is_bird": true,
+      "sources": ["birdclef2024", "xenocanto"],
+      "xc_query": "Psilopogon haemacephalus"
+    },
+    {
+      "index": 8,
+      "ebird_code": "spodov",
+      "common_name": "Spotted Dove",
+      "scientific_name": "Spilopelia chinensis",
+      "is_bird": true,
+      "sources": ["birdclef2024", "xenocanto"],
+      "xc_query": "Spilopelia chinensis"
+    },
+    {
+      "index": 9,
+      "ebird_code": "magrob",
+      "common_name": "Oriental Magpie-Robin",
+      "scientific_name": "Copsychus saularis",
+      "is_bird": true,
+      "sources": ["birdclef2024", "xenocanto"],
+      "xc_query": "Copsychus saularis"
+    },
+    {
+      "index": 10,
+      "ebird_code": "indrob1",
+      "common_name": "Indian Robin",
+      "scientific_name": "Copsychus fulicatus",
+      "is_bird": true,
+      "sources": ["birdclef2024", "xenocanto"],
+      "xc_query": "Copsychus fulicatus"
+    },
+    {
+      "index": 11,
+      "ebird_code": "whtkin2",
+      "common_name": "White-throated Kingfisher",
+      "scientific_name": "Halcyon smyrnensis",
+      "is_bird": true,
+      "sources": ["birdclef2024", "xenocanto"],
+      "xc_query": "Halcyon smyrnensis"
+    },
+    {
+      "index": 12,
+      "ebird_code": "grecou1",
+      "common_name": "Greater Coucal",
+      "scientific_name": "Centropus sinensis",
+      "is_bird": true,
+      "sources": ["birdclef2024", "xenocanto"],
+      "xc_query": "Centropus sinensis"
+    },
+    {
+      "index": 13,
+      "ebird_code": "bladro1",
+      "common_name": "Black Drongo",
+      "scientific_name": "Dicrurus macrocercus",
+      "is_bird": true,
+      "sources": ["birdclef2024", "xenocanto"],
+      "xc_query": "Dicrurus macrocercus"
+    },
+    {
+      "index": 14,
+      "ebird_code": "comtai1",
+      "common_name": "Common Tailorbird",
+      "scientific_name": "Orthotomus sutorius",
+      "is_bird": true,
+      "sources": ["birdclef2024", "xenocanto"],
+      "xc_query": "Orthotomus sutorius"
+    },
+    {
+      "index": 15,
+      "ebird_code": "background_noise",
+      "common_name": "Background Noise",
+      "scientific_name": "Non-avian ambient sound",
+      "is_bird": false,
+      "sources": ["esc50"],
+      "xc_query": null
+    }
+  ]
+}

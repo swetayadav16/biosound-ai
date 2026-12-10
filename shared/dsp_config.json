@@ -1,0 +1,26 @@
+{
+  "version": "1.0.0",
+  "sample_rate": 32000,
+  "mono": true,
+  "window_seconds": 5.0,
+  "inference_hop_seconds": 2.5,
+  "n_fft": 1024,
+  "win_length": 1024,
+  "hop_length": 320,
+  "n_mels": 128,
+  "fmin": 50,
+  "fmax": 14000,
+  "top_db": 80.0,
+  "rms_frame_length": 2048,
+  "rms_hop_length": 512,
+  "min_active_rms": 0.003,
+  "peak_window_min_separation_seconds": 2.5,
+  "max_windows_per_recording": 4,
+  "split_ratios": {
+    "train": 0.7,
+    "val": 0.15,
+    "test": 0.15
+  },
+  "random_seed": 42,
+  "default_confidence_threshold": 0.4
+}
