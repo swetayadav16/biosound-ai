@@ -154,3 +154,18 @@
 1. Run `ml/notebooks/01_day2_dataset_prep.ipynb` on Kaggle (with `birdclef-2024` + optional Kaggle Secrets for Xeno-canto).
 2. Run `ml/notebooks/02_days3_5_train_and_export.ipynb` on Colab/Kaggle GPU to produce `ml/checkpoints/biosound_v2.onnx` and `ml/experiments/*.json`.
 3. Launch with `docker compose up --build` (or local Uvicorn + Vite) and record your 2-minute walkthrough demo.
+
+### 2026-12-11 — GPU Training Results & Full-Stack Real ONNX Verification
+**Goals Completed**
+- Integrated Colab/Kaggle GPU-trained model artifacts (`ml/checkpoints/biosound_v2.onnx` + `.onnx.data` + `biosound_v2.meta.json`) and saved experiment reports (`ml/experiments/cnn_baseline.json`, `efficientnet_b0.json`, `model_comparison.json`).
+- Updated `backend/app/services/analyzer.py` (`ensure_active_model_version`) so active `ModelVersion` metadata (`arch`, `onnx_path`, `macro_f1`, `mean_ap`) stays synced whenever updated ONNX/experiment artifacts are placed locally.
+- Added `*.onnx.data` to `.gitignore` to ensure external ONNX tensor data files remain excluded.
+
+**Real Model Metrics (`ml/experiments/model_comparison.json`)**
+- **`cnn_baseline`**: Macro-F1 = **0.6218**, mAP = **0.7054**
+- **`efficientnet_b0` (Winner)**: Macro-F1 = **0.8206**, mAP = **0.8657**, ONNX parity `max_abs_diff = 7.77e-05` (`biosound_v2.meta.json`)
+
+**Verification**
+- **Standalone CLI ONNX Inference:** `python -m ml.src.inference --audio tests/fixtures/sample_bird.wav` ran with real `biosound_v2.onnx`, detecting **Asian Koel (`asikoe2`)** at `0.0–5.0 s` (`0.5988` confidence) and generating an `801 × 256` Mel spectrogram PNG.
+- **Full-Stack Live Browser Check (`http://127.0.0.1:5173`):** Verified `Model v2.0 • Active • ONNX Runtime CPU ready`, uploaded `sample_bird.wav`, confirmed Wavesurfer waveform + Mel spectrogram + `00:00.0–00:05.0 Asian Koel` detection overlay, saved a `Verify` HITL annotation (`Verified: 2`), confirmed **ML Lab** renders `82.1%` Macro-F1 and `86.6%` mAP for `efficientnet_b0`, and confirmed **Dashboard** displays `Active Model Macro-F1: 82.1%` with 0 console/network errors.
+- **Python Test Suite:** `python -m unittest discover -s tests -v` — **29 tests ran in 14.088s — OK**.

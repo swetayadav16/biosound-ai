@@ -1,0 +1,11 @@
+{
+  "cnn_baseline": {
+    "macro_f1": 0.6218,
+    "mAP": 0.7054
+  },
+  "efficientnet_b0": {
+    "macro_f1": 0.8206,
+    "mAP": 0.8657
+  },
+  "winner": "efficientnet_b0"
+}

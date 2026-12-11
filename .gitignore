@@ -26,6 +26,7 @@ kaggle.json
 *.pt
 *.pth
 *.onnx
+*.onnx.data
 *.pkl
 *.h5
 *.sqlite3

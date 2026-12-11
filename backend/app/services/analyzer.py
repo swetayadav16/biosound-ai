@@ -16,11 +16,7 @@ from ml.src.inference import ONNXPredictor, PredictorFn, run_inference
 
 
 def ensure_active_model_version(db: Session, settings: Settings) -> ModelVersion:
-    """Ensure the active `ModelVersion` record exists in the database."""
-    active = db.scalar(select(ModelVersion).where(ModelVersion.is_active.is_(True)))
-    if active is not None:
-        return active
-
+    """Ensure the active `ModelVersion` record exists and stays synced with local artifacts."""
     meta_path = settings.onnx_model_path.with_suffix(".meta.json")
     meta: dict[str, Any] = (
         json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}
@@ -35,10 +31,33 @@ def ensure_active_model_version(db: Session, settings: Settings) -> ModelVersion
             macro_f1 = comp[winner].get("macro_f1")
             mean_ap = comp[winner].get("mAP")
 
+    arch = str(meta.get("arch", "efficientnet_b0"))
+    onnx_path_str = str(settings.onnx_model_path)
+
+    active = db.scalar(select(ModelVersion).where(ModelVersion.is_active.is_(True)))
+    if active is not None:
+        updated = False
+        if active.arch != arch:
+            active.arch = arch
+            updated = True
+        if active.onnx_path != onnx_path_str:
+            active.onnx_path = onnx_path_str
+            updated = True
+        if macro_f1 is not None and active.macro_f1 != macro_f1:
+            active.macro_f1 = macro_f1
+            updated = True
+        if mean_ap is not None and active.mean_ap != mean_ap:
+            active.mean_ap = mean_ap
+            updated = True
+        if updated:
+            db.commit()
+            db.refresh(active)
+        return active
+
     mv = ModelVersion(
         version_tag="v2.0",
-        arch=str(meta.get("arch", "efficientnet_b0")),
-        onnx_path=str(settings.onnx_model_path),
+        arch=arch,
+        onnx_path=onnx_path_str,
         macro_f1=macro_f1,
         mean_ap=mean_ap,
         is_active=True,
